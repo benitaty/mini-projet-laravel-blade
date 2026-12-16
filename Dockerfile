@@ -13,6 +13,9 @@ WORKDIR /app
 COPY . .
 
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
-    && if [ -f package.json ]; then npm ci && npm run build; fi
+    && if [ -f package.json ]; then \
+         if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi \
+         && npm run build; \
+       fi
 
 CMD sh -c "touch /tmp/database.sqlite && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=${PORT:-8080}"
