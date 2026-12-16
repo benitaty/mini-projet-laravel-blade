@@ -1,22 +1,15 @@
-FROM php:8.4-fpm-alpine
+FROM php:8.3-cli
 
-RUN apk add --no-cache nginx sqlite-dev libzip-dev unzip git \
-    && docker-php-ext-install pdo pdo_sqlite zip
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    sqlite3 libsqlite3-dev libzip-dev libonig-dev unzip git \
+    && docker-php-ext-install pdo_sqlite mbstring zip \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-WORKDIR /var/www/html
+WORKDIR /app
 COPY . .
 
-RUN composer install --no-dev --optimize-autoloader --no-interaction \
-    && mkdir -p storage/framework/{sessions,views,cache} storage/logs bootstrap/cache database \
-    && touch database/database.sqlite \
-    && chown -R www-data:www-data storage bootstrap/cache database \
-    && chmod -R 775 storage bootstrap/cache database
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-COPY render-nginx.conf /etc/nginx/http.d/default.conf
-COPY start.sh /start.sh
-RUN chmod +x /start.sh
-
-EXPOSE 8080
-CMD ["/start.sh"]
+CMD sh -c "touch /tmp/database.sqlite && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port="
